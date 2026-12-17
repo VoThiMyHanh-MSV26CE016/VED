@@ -1,0 +1,221 @@
+package com.ved.dao;
+
+import com.ved.model.Word;
+import com.ved.util.DBConnection;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Reads and writes words in the database (table "words").
+ * Call word.validate() before insert() or update().
+ */
+public class WordDAO implements GenericDAO<Word> {
+
+    public static final int DEFAULT_LIMIT = 50;
+    public static final int MAX_LIMIT = 500;
+
+    private static final String COLUMNS =
+        "id, word, pronunciation, word_type, meaning, example, lang";
+
+    @Override
+    public boolean insert(Word word) throws SQLException {
+        String sql = "INSERT INTO words (word, pronunciation, word_type, meaning, example, lang) "
+                   + "VALUES (?, ?, ?, ?, ?, ?)";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet keys = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, word.getWord());
+            ps.setString(2, word.getPronunciation());
+            ps.setString(3, word.getWordType());
+            ps.setString(4, word.getMeaning());
+            ps.setString(5, word.getExample());
+            ps.setString(6, word.getLang());
+            int rows = ps.executeUpdate();
+
+            // Read the id that MySQL created (AUTO_INCREMENT)
+            keys = ps.getGeneratedKeys();
+            if (keys.next()) {
+                word.setId(keys.getInt(1));
+            }
+            return rows > 0;
+        } finally {
+            DBConnection.close(keys, ps, conn);
+        }
+    }
+
+    @Override
+    public boolean update(Word word) throws SQLException {
+        String sql = "UPDATE words SET word = ?, pronunciation = ?, word_type = ?, "
+                   + "meaning = ?, example = ?, lang = ? WHERE id = ?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, word.getWord());
+            ps.setString(2, word.getPronunciation());
+            ps.setString(3, word.getWordType());
+            ps.setString(4, word.getMeaning());
+            ps.setString(5, word.getExample());
+            ps.setString(6, word.getLang());
+            ps.setInt(7, word.getId());
+            return ps.executeUpdate() > 0;
+        } finally {
+            DBConnection.close(ps, conn);
+        }
+    }
+
+    @Override
+    public boolean delete(int id) throws SQLException {
+        String sql = "DELETE FROM words WHERE id = ?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } finally {
+            DBConnection.close(ps, conn);
+        }
+    }
+
+    @Override
+    public Word findById(int id) throws SQLException {
+        String sql = "SELECT " + COLUMNS + " FROM words WHERE id = ?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, id);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return mapRow(rs);
+            }
+            return null;
+        } finally {
+            DBConnection.close(rs, ps, conn);
+        }
+    }
+
+    /** Finds a word by its exact text in one direction. Returns null if not found. */
+    public Word findByWord(String text, String lang) throws SQLException {
+        // Use the same cleaning rules as the Word class
+        Word key = new Word(text, "", "", "", "", lang);
+        String sql = "SELECT " + COLUMNS + " FROM words WHERE lang = ? AND word = ?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, key.getLang());
+            ps.setString(2, key.getWord());
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return mapRow(rs);
+            }
+            return null;
+        } finally {
+            DBConnection.close(rs, ps, conn);
+        }
+    }
+
+    /** Words that start with the keyword, at most DEFAULT_LIMIT results. */
+    public List<Word> searchByPrefix(String keyword, String lang) throws SQLException {
+        return searchByPrefix(keyword, lang, DEFAULT_LIMIT);
+    }
+
+    /**
+     * Words that start with the keyword, in one direction ("en" or "vi").
+     * Ignores upper/lower case and Vietnamese accents
+     * ("ca" finds "ca" and "cá", "dep" finds "đẹp").
+     * An empty keyword returns the first words in A-Z order.
+     */
+    public List<Word> searchByPrefix(String keyword, String lang, int limit) throws SQLException {
+        if (!Word.LANG_EN.equals(lang) && !Word.LANG_VI.equals(lang)) {
+            throw new IllegalArgumentException("Language must be \"en\" or \"vi\".");
+        }
+        if (limit <= 0 || limit > MAX_LIMIT) {
+            limit = DEFAULT_LIMIT;
+        }
+        String clean = (keyword == null) ? "" : keyword.trim().replaceAll("\\s+", " ");
+        // "đ" is its own letter in MySQL, so treat it as "d" on both sides
+        clean = clean.replace('đ', 'd').replace('Đ', 'd');
+        String pattern = escapeLike(clean) + "%";
+
+        String sql = "SELECT " + COLUMNS + " FROM words "
+                   + "WHERE lang = ? "
+                   + "AND REPLACE(word, 'đ', 'd') COLLATE utf8mb4_unicode_ci LIKE ? "
+                   + "ORDER BY word COLLATE utf8mb4_unicode_ci "
+                   + "LIMIT ?";
+        List<Word> results = new ArrayList<>();
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, lang);
+            ps.setString(2, pattern);
+            ps.setInt(3, limit);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                results.add(mapRow(rs));
+            }
+            return results;
+        } finally {
+            DBConnection.close(rs, ps, conn);
+        }
+    }
+
+    /** Number of words in one direction. */
+    public int countByLang(String lang) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM words WHERE lang = ?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, lang);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+            return 0;
+        } finally {
+            DBConnection.close(rs, ps, conn);
+        }
+    }
+
+    /** Turns the current row of the result set into a Word object. */
+    private Word mapRow(ResultSet rs) throws SQLException {
+        return new Word(
+            rs.getInt("id"),
+            rs.getString("word"),
+            rs.getString("pronunciation"),
+            rs.getString("word_type"),
+            rs.getString("meaning"),
+            rs.getString("example"),
+            rs.getString("lang")
+        );
+    }
+
+    /** Makes % and _ normal characters, so typing "%" does not match every word. */
+    private static String escapeLike(String text) {
+        return text.replace("\\", "\\\\")
+                   .replace("%", "\\%")
+                   .replace("_", "\\_");
+    }
+}

@@ -2,6 +2,8 @@ package com.ved.util;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 
 /**
@@ -31,6 +33,36 @@ public class DBConnection {
         return DriverManager.getConnection(URL, USER, PASSWORD);
     }
 
+    /** Closes a result set, a statement and a connection. Any of them may be null. */
+    public static void close(ResultSet rs, PreparedStatement ps, Connection conn) {
+        try {
+            if (rs != null) {
+                rs.close();
+            }
+        } catch (SQLException e) {
+            // Nothing more we can do; keep closing the others
+        }
+        close(ps, conn);
+    }
+
+    /** Closes a statement and a connection. Any of them may be null. */
+    public static void close(PreparedStatement ps, Connection conn) {
+        try {
+            if (ps != null) {
+                ps.close();
+            }
+        } catch (SQLException e) {
+            // Nothing more we can do; keep closing the connection
+        }
+        try {
+            if (conn != null) {
+                conn.close();
+            }
+        } catch (SQLException e) {
+            // Nothing more we can do
+        }
+    }
+
     /** Turns a technical error into a message the user can understand. */
     public static String getFriendlyMessage(SQLException e) {
         String msg = (e.getMessage() == null) ? "" : e.getMessage();
@@ -39,11 +71,20 @@ public class DBConnection {
         if (msg.contains("driver not found")) {
             return msg;
         }
-        if (e.getErrorCode() == 1049) {
-            return "Database ved_db does not exist. Please create it first.";
-        }
-        if (e.getErrorCode() == 1045) {
-            return "Wrong MySQL username or password.";
+        switch (e.getErrorCode()) {
+            case 1049:
+                return "Database ved_db does not exist. Please create it first.";
+            case 1045:
+                return "Wrong MySQL username or password.";
+            case 1062:
+                return "This word already exists in this dictionary direction.";
+            case 1406:
+                return "Some data is too long.";
+            case 3819:
+            case 4025:
+                return "Some data is not valid.";
+            default:
+                break;
         }
         if (state.startsWith("08")) {
             return "Cannot connect to MySQL. Please start MySQL in XAMPP.";
