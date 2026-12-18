@@ -46,9 +46,12 @@ public class MainFrame extends JFrame {
     private final JTextField searchField = new JTextField(22);
     private final JButton searchButton = new JButton("Search");
 
-    // Left: results
+    // Left: results + Add / Edit / Delete buttons
     private final DefaultListModel<Word> resultModel = new DefaultListModel<>();
     private final JList<Word> resultList = new JList<>(resultModel);
+    private final JButton addButton = new JButton("Add");
+    private final JButton editButton = new JButton("Edit");
+    private final JButton deleteButton = new JButton("Delete");
 
     // Center: details of the selected word
     private final JLabel wordLabel = new JLabel(" ");
@@ -95,11 +98,21 @@ public class MainFrame extends JFrame {
         topPanel.add(searchField);
         topPanel.add(searchButton);
 
-        // WEST: result list inside a scroll pane
+        // WEST: result list inside a scroll pane, buttons under it
         resultList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane listScroll = new JScrollPane(resultList);
-        listScroll.setPreferredSize(new Dimension(220, 0));
         listScroll.setBorder(BorderFactory.createTitledBorder("Results"));
+
+        JPanel buttonPanel = new JPanel(new GridLayout(1, 3, 6, 0));
+        buttonPanel.add(addButton);
+        buttonPanel.add(editButton);
+        buttonPanel.add(deleteButton);
+
+        JPanel leftPanel = new JPanel(new BorderLayout(0, 6));
+        leftPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
+        leftPanel.setPreferredSize(new Dimension(250, 0));
+        leftPanel.add(listScroll, BorderLayout.CENTER);
+        leftPanel.add(buttonPanel, BorderLayout.SOUTH);
 
         // CENTER: word details
         wordLabel.setFont(wordLabel.getFont().deriveFont(Font.BOLD, 26f));
@@ -124,7 +137,7 @@ public class MainFrame extends JFrame {
 
         // The frame uses BorderLayout (5 areas)
         add(topPanel, BorderLayout.NORTH);
-        add(listScroll, BorderLayout.WEST);
+        add(leftPanel, BorderLayout.WEST);
         add(detailPanel, BorderLayout.CENTER);
         add(statusLabel, BorderLayout.SOUTH);
     }
@@ -175,8 +188,14 @@ public class MainFrame extends JFrame {
         resultList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 showWord(resultList.getSelectedValue());
+                updateButtons();
             }
         });
+
+        // Add / Edit / Delete
+        addButton.addActionListener(e -> addWord());
+        editButton.addActionListener(e -> editSelectedWord());
+        deleteButton.addActionListener(e -> deleteSelectedWord());
     }
 
     // ---------- Actions ----------
@@ -221,6 +240,77 @@ public class MainFrame extends JFrame {
             resultModel.clear();
             showWord(null);
             showError(DBConnection.getFriendlyMessage(ex));
+        }
+        updateButtons();
+    }
+
+    /** Edit and Delete only work when a word is selected. */
+    private void updateButtons() {
+        boolean hasSelection = (resultList.getSelectedValue() != null);
+        editButton.setEnabled(hasSelection);
+        deleteButton.setEnabled(hasSelection);
+    }
+
+    private void addWord() {
+        WordDialog dialog = new WordDialog(this, getSelectedLang());
+        dialog.setVisible(true); // modal: the code waits here until the dialog closes
+        Word saved = dialog.getSavedWord();
+        if (saved != null) {
+            showSavedWord(saved);
+            statusLabel.setText("Added \"" + saved.getWord() + "\".");
+        }
+    }
+
+    private void editSelectedWord() {
+        Word selected = resultList.getSelectedValue();
+        if (selected == null) {
+            JOptionPane.showMessageDialog(this, "Please select a word first.");
+            return;
+        }
+        WordDialog dialog = new WordDialog(this, selected);
+        dialog.setVisible(true);
+        Word saved = dialog.getSavedWord();
+        if (saved != null) {
+            showSavedWord(saved);
+            statusLabel.setText("Saved \"" + saved.getWord() + "\".");
+        }
+    }
+
+    private void deleteSelectedWord() {
+        Word selected = resultList.getSelectedValue();
+        if (selected == null) {
+            JOptionPane.showMessageDialog(this, "Please select a word first.");
+            return;
+        }
+        int choice = JOptionPane.showConfirmDialog(this,
+                "Delete \"" + selected.getWord() + "\"?\nThis cannot be undone.",
+                "Delete Word", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            boolean deleted = wordDAO.delete(selected.getId());
+            runSearch();
+            statusLabel.setText(deleted
+                    ? "Deleted \"" + selected.getWord() + "\"."
+                    : "This word was already deleted.");
+        } catch (SQLException ex) {
+            showError(DBConnection.getFriendlyMessage(ex));
+        }
+    }
+
+    /** After saving: switch to the word's direction, search it and select it. */
+    private void showSavedWord(Word word) {
+        directionBox.setSelectedIndex(word.isEnglish() ? 0 : 1);
+        searchField.setText(word.getWord());
+        searchTimer.stop(); // search now, not 300 ms later
+        runSearch();
+        for (int i = 0; i < resultModel.size(); i++) {
+            if (resultModel.getElementAt(i).getId() == word.getId()) {
+                resultList.setSelectedIndex(i);
+                resultList.ensureIndexIsVisible(i);
+                break;
+            }
         }
     }
 
