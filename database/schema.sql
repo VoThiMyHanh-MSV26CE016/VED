@@ -1,6 +1,7 @@
 CREATE DATABASE IF NOT EXISTS ved_db
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE ved_db;
+DROP TABLE IF EXISTS pet;
 DROP TABLE IF EXISTS study_log;
 DROP TABLE IF EXISTS quiz_results;
 DROP TABLE IF EXISTS flashcard_progress;
@@ -87,6 +88,19 @@ CREATE TABLE IF NOT EXISTS study_log (
     actions    INT NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, study_date),
     CONSTRAINT fk_study_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The pet of each user
+CREATE TABLE IF NOT EXISTS pet (
+    user_id     INT PRIMARY KEY,
+    type        VARCHAR(10) NOT NULL DEFAULT 'cat',
+    name        VARCHAR(20) NOT NULL DEFAULT 'Mochi',
+    exp         INT NOT NULL DEFAULT 0,
+    happiness   INT NOT NULL DEFAULT 80,
+    last_active DATE NOT NULL,
+    CONSTRAINT chk_pet_type CHECK (type IN ('rat', 'ox', 'tiger', 'cat', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig')),
+    CONSTRAINT chk_pet_happiness CHECK (happiness BETWEEN 0 AND 100),
+    CONSTRAINT fk_pet_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Default admin account. Username: admin   Password: admin123

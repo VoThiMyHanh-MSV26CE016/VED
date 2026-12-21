@@ -134,10 +134,8 @@ public class MainFrame extends JFrame {
         pages[3] = new FlashcardPanel(currentUser);
         pages[4] = new QuizPanel(currentUser);
         pages[5] = new StatsPanel(currentUser);
-        // Pages that are not built yet
-        for (int i = 6; i < PAGES.length; i++) {
-            pages[i] = new ComingSoonPanel(PAGES[i], ICONS[i]);
-        }
+        pages[6] = new PetPanel(currentUser);
+        pages[7] = new AccountPanel(currentUser);
         for (int i = 0; i < PAGES.length; i++) {
             pagePanel.add(pages[i], PAGES[i]);
         }

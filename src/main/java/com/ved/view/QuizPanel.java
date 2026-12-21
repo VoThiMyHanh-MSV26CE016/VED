@@ -1,6 +1,7 @@
 package com.ved.view;
 
 import com.ved.dao.FavoriteDAO;
+import com.ved.dao.PetDAO;
 import com.ved.dao.StudyDAO;
 import com.ved.dao.WordDAO;
 import com.ved.model.MultipleChoiceQuestion;
@@ -34,6 +35,7 @@ public class QuizPanel extends JPanel {
     private final WordDAO wordDAO = new WordDAO();
     private final FavoriteDAO favoriteDAO = new FavoriteDAO();
     private final StudyDAO studyDAO = new StudyDAO();
+    private final PetDAO petDAO = new PetDAO();
 
     private final List<MultipleChoiceQuestion> questions = new ArrayList<>();
     private int current;
@@ -199,6 +201,9 @@ public class QuizPanel extends JPanel {
         }
         try {
             studyDAO.logActivity(currentUser.getId());
+            if (right) {
+                petDAO.addExp(currentUser.getId(), q.getPoints()); // the pet grows
+            }
         } catch (SQLException ex) {
             feedbackLabel.setText(DBConnection.getFriendlyMessage(ex));
         }

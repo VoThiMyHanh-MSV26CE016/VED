@@ -9,6 +9,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 
 /**
  * Registers users and checks logins (table "users").
@@ -80,6 +81,76 @@ public class UserDAO {
                 return new User(rs.getInt("id"), rs.getString("username"), rs.getString("role"));
             }
             throw new UserValidationException("Wrong username or password.");
+        } finally {
+            DBConnection.close(rs, ps, conn);
+        }
+    }
+
+    /** Changes the password after checking the current one. */
+    public void changePassword(int userId, String currentPassword, String newPassword)
+            throws SQLException, UserValidationException {
+        String sql = "SELECT password_hash, salt FROM users WHERE id = ?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, userId);
+            rs = ps.executeQuery();
+            if (!rs.next() || !PasswordUtil.verifyPassword(
+                    currentPassword, rs.getString("salt"), rs.getString("password_hash"))) {
+                throw new UserValidationException("Current password is wrong.");
+            }
+        } finally {
+            DBConnection.close(rs, ps, conn);
+        }
+        updatePassword("UPDATE users SET password_hash = ?, salt = ? WHERE id = ?",
+                String.valueOf(userId), newPassword);
+    }
+
+    /**
+     * Admin only: sets a new password for a user who forgot it.
+     * Returns false if no user has this name.
+     */
+    public boolean resetPassword(String username, String newPassword) throws SQLException {
+        return updatePassword("UPDATE users SET password_hash = ?, salt = ? WHERE username = ?",
+                username.trim(), newPassword);
+    }
+
+    /**
+     * Saves a new salt + hash. sql is one of the two fixed UPDATE statements above;
+     * key is the user id or the username (MySQL turns the text "5" into the number 5).
+     */
+    private boolean updatePassword(String sql, String key, String newPassword)
+            throws SQLException {
+        String salt = PasswordUtil.generateSalt();
+        String hash = PasswordUtil.hashPassword(newPassword, salt);
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, hash);
+            ps.setString(2, salt);
+            ps.setString(3, key);
+            return ps.executeUpdate() > 0;
+        } finally {
+            DBConnection.close(ps, conn);
+        }
+    }
+
+    /** The day the account was created, e.g. 2026-12-18. */
+    public LocalDate getCreatedDate(int userId) throws SQLException {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement("SELECT created_at FROM users WHERE id = ?");
+            ps.setInt(1, userId);
+            rs = ps.executeQuery();
+            return rs.next() ? rs.getTimestamp(1).toLocalDateTime().toLocalDate() : null;
         } finally {
             DBConnection.close(rs, ps, conn);
         }

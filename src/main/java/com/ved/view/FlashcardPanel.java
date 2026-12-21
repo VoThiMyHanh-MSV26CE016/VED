@@ -1,6 +1,7 @@
 package com.ved.view;
 
 import com.ved.dao.FavoriteDAO;
+import com.ved.dao.PetDAO;
 import com.ved.dao.StudyDAO;
 import com.ved.dao.WordDAO;
 import com.ved.model.FlashcardQuestion;
@@ -36,6 +37,7 @@ public class FlashcardPanel extends JPanel {
     private final WordDAO wordDAO = new WordDAO();
     private final FavoriteDAO favoriteDAO = new FavoriteDAO();
     private final StudyDAO studyDAO = new StudyDAO();
+    private final PetDAO petDAO = new PetDAO();
 
     private final List<Question> deck = new ArrayList<>();
     private int current;     // index of the card on screen
@@ -182,6 +184,9 @@ public class FlashcardPanel extends JPanel {
         try {
             studyDAO.saveFlashcard(currentUser.getId(), q.getWord().getId(), known);
             studyDAO.logActivity(currentUser.getId());
+            if (known) {
+                petDAO.addExp(currentUser.getId(), q.getPoints()); // the pet grows
+            }
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, DBConnection.getFriendlyMessage(ex),
                     "Error", JOptionPane.ERROR_MESSAGE);

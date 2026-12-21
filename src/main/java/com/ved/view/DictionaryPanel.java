@@ -2,6 +2,7 @@ package com.ved.view;
 
 import com.ved.dao.FavoriteDAO;
 import com.ved.dao.HistoryDAO;
+import com.ved.dao.PetDAO;
 import com.ved.dao.StudyDAO;
 import com.ved.dao.WordDAO;
 import com.ved.model.User;
@@ -52,6 +53,8 @@ public class DictionaryPanel extends JPanel implements Refreshable {
     private final FavoriteDAO favoriteDAO = new FavoriteDAO();
     private final HistoryDAO historyDAO = new HistoryDAO();
     private final StudyDAO studyDAO = new StudyDAO();
+    private final PetDAO petDAO = new PetDAO();
+    private static final int LOOKUP_POINTS = 1;
 
     // Top: direction + search
     private final JComboBox<String> directionBox = new JComboBox<>(DIRECTIONS);
@@ -255,6 +258,7 @@ public class DictionaryPanel extends JPanel implements Refreshable {
         try {
             historyDAO.add(currentUser.getId(), w.getId());
             studyDAO.logActivity(currentUser.getId()); // looking up a word counts as studying
+            petDAO.addExp(currentUser.getId(), LOOKUP_POINTS);
         } catch (SQLException ex) {
             statusLabel.setText("Could not save history: " + DBConnection.getFriendlyMessage(ex));
         }
