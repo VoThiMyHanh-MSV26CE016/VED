@@ -23,6 +23,28 @@ Install (about 5 minutes)
 4. Double-click VED.jar to start the app.
    If nothing opens, double-click run.bat instead (it shows an error message if Java is missing).
 
+If Windows blocks setup.bat ("Smart App Control" / "Windows protected your PC" / "unsafe")
+------------------------------------------------------------------------------------------
+Windows 11 blocks scripts downloaded from the internet that are not signed. setup.bat only runs
+the two mysql commands below, so it is safe. Please do NOT turn off Smart App Control. Instead:
+
+Option A - unblock the download (best: do it BEFORE unzipping)
+  1. Right-click VED-v2.0-installer.zip > Properties.
+  2. At the bottom, tick "Unblock", then press OK.
+  3. Unzip again and double-click setup.bat.
+  (If the folder is already unzipped: right-click setup.bat > Properties > tick "Unblock" > OK.)
+
+Option B - run the two commands by hand (always works)
+  1. In the XAMPP Control Panel press "Shell".
+  2. Go to the folder you unzipped, for example:
+         cd /d D:\VED-v2.0
+  3. Type these two commands (the second one takes 1-3 minutes):
+         mysql -u root --default-character-set=utf8mb4 < database\schema.sql
+         mysql -u root --default-character-set=utf8mb4 < database\words_data.sql
+     If MySQL has a password, add -p after "root" and type the password when asked.
+  4. Check:  mysql -u root -e "SELECT lang, COUNT(*) FROM ved_db.words GROUP BY lang"
+     (about 104780 en and 41180 vi)
+
 Log in
 ------
 Administrator:  admin / admin123   (can add, edit and delete words)

@@ -37,6 +37,9 @@ made as the final project of the Object-Oriented Programming course.
    mysql -u root --default-character-set=utf8mb4 < database/schema.sql
    mysql -u root --default-character-set=utf8mb4 < database/words_data.sql
    ```
+   If Windows Smart App Control blocks `setup.bat` from the installer, right-click the downloaded zip >
+   Properties > tick **Unblock** before unzipping, or run the two commands above in XAMPP Shell
+   (details in `release/INSTALL.txt`). Do not turn Smart App Control off.
 3. Open the project in NetBeans, **Clean and Build**, then **Run** (main class `com.ved.VED`).
 4. Log in with the default admin account: **admin / admin123**, or create a new account.
 
