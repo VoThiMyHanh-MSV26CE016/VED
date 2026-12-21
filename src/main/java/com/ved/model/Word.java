@@ -97,6 +97,21 @@ public class Word {
     public void setExample(String example) { this.example = clean(example); }
     public void setLang(String lang) { this.lang = clean(lang).toLowerCase(); }
 
+    /** The first short meaning, e.g. "sách" for "book". Used in lists and quizzes. */
+    public String getShortMeaning() {
+        for (String line : meaning.split("\n")) {
+            String text = line.trim();
+            if (text.startsWith("- ")) {
+                text = text.substring(2).trim();
+            }
+            // Skip empty lines, headers like "[danh từ]" and idioms like "• to be ..."
+            if (!text.isEmpty() && !text.startsWith("[") && !text.startsWith("\u2022")) {
+                return (text.length() > 60) ? text.substring(0, 57) + "..." : text;
+            }
+        }
+        return meaning;
+    }
+
     @Override
     public String toString() {
         return word;

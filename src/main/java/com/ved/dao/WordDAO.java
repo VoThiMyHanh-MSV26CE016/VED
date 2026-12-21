@@ -7,6 +7,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,6 +22,9 @@ public class WordDAO implements GenericDAO<Word> {
 
     private static final String COLUMNS =
         "id, word, pronunciation, word_type, meaning, example, lang";
+    // Same columns with the table alias "w.", for queries that JOIN other tables
+    public static final String COLUMNS_WITH_PREFIX =
+        "w.id, w.word, w.pronunciation, w.word_type, w.meaning, w.example, w.lang";
 
     @Override
     public boolean insert(Word word) throws SQLException {
@@ -150,6 +154,7 @@ public class WordDAO implements GenericDAO<Word> {
             limit = DEFAULT_LIMIT;
         }
         String clean = (keyword == null) ? "" : keyword.trim().replaceAll("\\s+", " ");
+        String exact = clean.toLowerCase(); // the word exactly as typed, shown first if it exists
         // "đ" is its own letter in MySQL, so treat it as "d" on both sides
         clean = clean.replace('đ', 'd').replace('Đ', 'd');
         String pattern = escapeLike(clean) + "%";
@@ -157,7 +162,9 @@ public class WordDAO implements GenericDAO<Word> {
         String sql = "SELECT " + COLUMNS + " FROM words "
                    + "WHERE lang = ? "
                    + "AND REPLACE(word, 'đ', 'd') COLLATE utf8mb4_unicode_ci LIKE ? "
-                   + "ORDER BY word COLLATE utf8mb4_unicode_ci "
+                   // 1) the exact word first ("đẹp" before "dép"),
+                   // 2) A-Z ignoring accents, 3) "ca" before "cá" when they tie
+                   + "ORDER BY (word = ?) DESC, word COLLATE utf8mb4_unicode_ci, word "
                    + "LIMIT ?";
         List<Word> results = new ArrayList<>();
         Connection conn = null;
@@ -168,7 +175,8 @@ public class WordDAO implements GenericDAO<Word> {
             ps = conn.prepareStatement(sql);
             ps.setString(1, lang);
             ps.setString(2, pattern);
-            ps.setInt(3, limit);
+            ps.setString(3, exact);
+            ps.setInt(4, limit);
             rs = ps.executeQuery();
             while (rs.next()) {
                 results.add(mapRow(rs));
@@ -199,8 +207,41 @@ public class WordDAO implements GenericDAO<Word> {
         }
     }
 
+    /**
+     * Word of the day: a simple English word (one word, 5-10 letters, with pronunciation).
+     * The same date always gives the same word, so no extra table is needed.
+     */
+    public Word findWordOfTheDay(LocalDate date) throws SQLException {
+        String where = "WHERE lang = 'en' AND pronunciation <> '' "
+                     + "AND word NOT LIKE '% %' AND CHAR_LENGTH(word) BETWEEN 5 AND 10";
+        Connection conn = null;
+        PreparedStatement countPs = null;
+        PreparedStatement wordPs = null;
+        ResultSet rs = null;
+        try {
+            conn = DBConnection.getConnection();
+            countPs = conn.prepareStatement("SELECT COUNT(*) FROM words " + where);
+            rs = countPs.executeQuery();
+            int count = rs.next() ? rs.getInt(1) : 0;
+            rs.close();
+            if (count == 0) {
+                return null;
+            }
+            // Day number since 1970 -> position in the list (different every day)
+            int offset = (int) (date.toEpochDay() * 7919 % count); // 7919: a prime, to jump around
+            wordPs = conn.prepareStatement("SELECT " + COLUMNS + " FROM words " + where
+                    + " ORDER BY id LIMIT 1 OFFSET ?");
+            wordPs.setInt(1, offset);
+            rs = wordPs.executeQuery();
+            return rs.next() ? mapRow(rs) : null;
+        } finally {
+            DBConnection.close(countPs, null);
+            DBConnection.close(rs, wordPs, conn);
+        }
+    }
+
     /** Turns the current row of the result set into a Word object. */
-    private Word mapRow(ResultSet rs) throws SQLException {
+    public static Word mapRow(ResultSet rs) throws SQLException {
         return new Word(
             rs.getInt("id"),
             rs.getString("word"),

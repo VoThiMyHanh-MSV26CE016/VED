@@ -1,5 +1,7 @@
 package com.ved.view;
 
+import com.ved.dao.FavoriteDAO;
+import com.ved.dao.HistoryDAO;
 import com.ved.dao.WordDAO;
 import com.ved.model.User;
 import com.ved.model.Word;
@@ -11,9 +13,11 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -21,7 +25,6 @@ import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.Timer;
@@ -30,10 +33,11 @@ import javax.swing.event.DocumentListener;
 
 /**
  * Dictionary page: search box, direction choice, result list and word details.
+ * Every user can Save a word to Favorites; each opened word goes into History.
  * Admins also get Add / Edit / Delete buttons.
  * (This is the old MainFrame of Day 4-5, moved into a JPanel and styled.)
  */
-public class DictionaryPanel extends JPanel {
+public class DictionaryPanel extends JPanel implements Refreshable {
 
     private static final String[] DIRECTIONS = {
         "English to Vietnamese", "Vietnamese to English"
@@ -44,6 +48,8 @@ public class DictionaryPanel extends JPanel {
     private final JFrame owner;     // the main window, used as parent of dialogs
     private final User currentUser;
     private final WordDAO wordDAO = new WordDAO();
+    private final FavoriteDAO favoriteDAO = new FavoriteDAO();
+    private final HistoryDAO historyDAO = new HistoryDAO();
 
     // Top: direction + search
     private final JComboBox<String> directionBox = new JComboBox<>(DIRECTIONS);
@@ -56,12 +62,15 @@ public class DictionaryPanel extends JPanel {
     private final JList<Word> resultList = new JList<>(resultModel);
     private final JLabel resultTitle = Theme.label("Results", Theme.FONT_BOLD, Theme.TEXT_MUTED);
 
-    // Right: details of the selected word
-    private final JLabel wordLabel = Theme.label(" ", Theme.FONT_WORD, Theme.NAVY);
-    private final JLabel infoLabel = Theme.label(" ",
-            Theme.FONT_NORMAL.deriveFont(Font.ITALIC, 15f), Theme.TEXT_MUTED);
-    private final JTextArea meaningArea = new JTextArea();
-    private final JTextArea exampleArea = new JTextArea();
+    // Right: details of the selected word, with a Save (favorite) button
+    private final WordDetailPanel detailPanel =
+            new WordDetailPanel("Select a word to see its meaning.");
+    private final RoundedButton saveButton = new RoundedButton("Save", RoundedButton.OUTLINE);
+
+    // Word of the day (under the search bar)
+    private final JLabel wordOfDayLabel = Theme.label(" ", Theme.FONT_NORMAL, Theme.TEXT);
+    private final JButton wordOfDayButton = Theme.linkButton("Open");
+    private Word wordOfDay;
 
     // Admin only
     private final RoundedButton addButton = new RoundedButton("Add", RoundedButton.FILLED);
@@ -115,6 +124,7 @@ public class DictionaryPanel extends JPanel {
         resultList.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
         JScrollPane listScroll = new JScrollPane(resultList);
         listScroll.setBorder(null);
+        listScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 
         RoundedPanel listCard = new RoundedPanel(new BorderLayout(0, 10), 22);
         listCard.setBorder(BorderFactory.createEmptyBorder(14, 12, 12, 12));
@@ -122,23 +132,9 @@ public class DictionaryPanel extends JPanel {
         listCard.add(resultTitle, BorderLayout.NORTH);
         listCard.add(listScroll, BorderLayout.CENTER);
 
-        // CENTER: word details in a rounded card
-        JPanel headPanel = new JPanel(new GridLayout(2, 1));
-        headPanel.setOpaque(false);
-        headPanel.add(wordLabel);
-        headPanel.add(infoLabel);
-
-        setupTextArea(meaningArea, Theme.FONT_NORMAL.deriveFont(17f), Theme.TEXT);
-        setupTextArea(exampleArea, Theme.FONT_NORMAL.deriveFont(Font.ITALIC, 15f), Theme.TEXT_MUTED);
-        JPanel bodyPanel = new JPanel(new GridLayout(2, 1, 0, 10));
-        bodyPanel.setOpaque(false);
-        bodyPanel.add(createSection("MEANING", meaningArea));
-        bodyPanel.add(createSection("EXAMPLE", exampleArea));
-
-        RoundedPanel detailCard = new RoundedPanel(new BorderLayout(0, 12), 22);
-        detailCard.setBorder(BorderFactory.createEmptyBorder(20, 24, 16, 24));
-        detailCard.add(headPanel, BorderLayout.NORTH);
-        detailCard.add(bodyPanel, BorderLayout.CENTER);
+        // CENTER: word details, Save button at the top right
+        saveButton.setIcon(new LineIcon(LineIcon.STAR, 16, Theme.ACCENT));
+        detailPanel.getActionPanel().add(saveButton);
 
         // Add / Edit / Delete only exist for admins
         if (currentUser.isAdmin()) {
@@ -147,34 +143,27 @@ public class DictionaryPanel extends JPanel {
             adminPanel.add(addButton);
             adminPanel.add(editButton);
             adminPanel.add(deleteButton);
-            detailCard.add(adminPanel, BorderLayout.SOUTH);
+            detailPanel.setBottom(adminPanel);
         }
 
-        add(searchPanel, BorderLayout.NORTH);
+        // Word of the day: a cream strip under the search bar
+        RoundedPanel wordOfDayPanel = new RoundedPanel(new BorderLayout(12, 0), 16);
+        wordOfDayPanel.setBackground(new Color(0xFFF6E0));
+        wordOfDayPanel.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 10));
+        wordOfDayPanel.add(Theme.label("WORD OF THE DAY", Theme.FONT_SMALL.deriveFont(Font.BOLD),
+                new Color(0xB26A00)), BorderLayout.WEST);
+        wordOfDayPanel.add(wordOfDayLabel, BorderLayout.CENTER);
+        wordOfDayPanel.add(wordOfDayButton, BorderLayout.EAST);
+
+        JPanel northPanel = new JPanel(new BorderLayout(0, 12));
+        northPanel.setOpaque(false);
+        northPanel.add(searchPanel, BorderLayout.NORTH);
+        northPanel.add(wordOfDayPanel, BorderLayout.SOUTH);
+
+        add(northPanel, BorderLayout.NORTH);
         add(listCard, BorderLayout.WEST);
-        add(detailCard, BorderLayout.CENTER);
+        add(detailPanel, BorderLayout.CENTER);
         add(statusLabel, BorderLayout.SOUTH);
-    }
-
-    private void setupTextArea(JTextArea area, Font font, Color color) {
-        area.setEditable(false);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
-        area.setFont(font);
-        area.setForeground(color);
-        area.setBorder(null);
-    }
-
-    /** A small blue title ("MEANING") above a text area. */
-    private JPanel createSection(String title, JTextArea area) {
-        JScrollPane scroll = new JScrollPane(area);
-        scroll.setBorder(null);
-        JPanel section = new JPanel(new BorderLayout(0, 6));
-        section.setOpaque(false);
-        section.add(Theme.label(title, Theme.FONT_SMALL.deriveFont(Font.BOLD), Theme.PRIMARY),
-                BorderLayout.NORTH);
-        section.add(scroll, BorderLayout.CENTER);
-        return section;
     }
 
     // ---------- Events ----------
@@ -207,8 +196,17 @@ public class DictionaryPanel extends JPanel {
 
         resultList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                showWord(resultList.getSelectedValue());
+                Word selected = resultList.getSelectedValue();
+                showWord(selected);
+                saveToHistory(selected);
                 updateButtons();
+            }
+        });
+
+        saveButton.addActionListener(e -> toggleFavorite());
+        wordOfDayButton.addActionListener(e -> {
+            if (wordOfDay != null) {
+                showSavedWord(wordOfDay);
             }
         });
 
@@ -219,10 +217,79 @@ public class DictionaryPanel extends JPanel {
 
     // ---------- Actions ----------
 
-    /** Loads the first words. Called once the window is visible. */
+    /** Loads the first words and the word of the day. Called once the window is visible. */
     public void loadFirstWords() {
         runSearch();
+        loadWordOfTheDay();
         searchField.requestFocusInWindow();
+    }
+
+    /** Called each time the page is opened: a word may have been removed from Favorites. */
+    @Override
+    public void refresh() {
+        updateSaveButton();
+    }
+
+    private void loadWordOfTheDay() {
+        try {
+            wordOfDay = wordDAO.findWordOfTheDay(LocalDate.now());
+        } catch (SQLException ex) {
+            wordOfDay = null; // not important: just hide it
+        }
+        if (wordOfDay == null) {
+            wordOfDayLabel.setText("No word yet.");
+            wordOfDayButton.setVisible(false);
+        } else {
+            wordOfDayLabel.setText(wordOfDay.getWord() + "   -   " + wordOfDay.getShortMeaning());
+            wordOfDayButton.setVisible(true);
+        }
+    }
+
+    /** Remembers that the user opened this word. History is not important enough for a popup. */
+    private void saveToHistory(Word w) {
+        if (w == null) {
+            return;
+        }
+        try {
+            historyDAO.add(currentUser.getId(), w.getId());
+        } catch (SQLException ex) {
+            statusLabel.setText("Could not save history: " + DBConnection.getFriendlyMessage(ex));
+        }
+    }
+
+    /** Save adds the word to Favorites; pressing again (Saved) removes it. */
+    private void toggleFavorite() {
+        Word w = detailPanel.getWord();
+        if (w == null) {
+            return;
+        }
+        try {
+            if (favoriteDAO.isFavorite(currentUser.getId(), w.getId())) {
+                favoriteDAO.remove(currentUser.getId(), w.getId());
+                statusLabel.setText("Removed \"" + w.getWord() + "\" from Favorites.");
+            } else {
+                favoriteDAO.add(currentUser.getId(), w.getId());
+                statusLabel.setText("Saved \"" + w.getWord() + "\" to Favorites.");
+            }
+            updateSaveButton();
+        } catch (SQLException ex) {
+            showError(DBConnection.getFriendlyMessage(ex));
+        }
+    }
+
+    /** "Save" or "Saved", depending on whether the word is a favorite. */
+    private void updateSaveButton() {
+        Word w = detailPanel.getWord();
+        saveButton.setVisible(w != null);
+        if (w == null) {
+            return;
+        }
+        try {
+            boolean saved = favoriteDAO.isFavorite(currentUser.getId(), w.getId());
+            saveButton.setText(saved ? "Saved" : "Save");
+        } catch (SQLException ex) {
+            saveButton.setText("Save");
+        }
     }
 
     /** "en" or "vi", depending on the selected direction. */
@@ -358,30 +425,10 @@ public class DictionaryPanel extends JPanel {
         }
     }
 
-    /** Shows one word in the detail card. null clears it. */
+    /** Shows one word in the detail card (null clears it) and updates the Save button. */
     private void showWord(Word w) {
-        if (w == null) {
-            wordLabel.setText(" ");
-            infoLabel.setText(" ");
-            meaningArea.setText("");
-            exampleArea.setText("");
-            return;
-        }
-        wordLabel.setText(w.getWord());
-        infoLabel.setText(buildInfo(w));
-        meaningArea.setText(w.getMeaning());
-        meaningArea.setCaretPosition(0); // scroll to the top
-        exampleArea.setText(w.getExample().isEmpty() ? "(no example)" : w.getExample());
-        exampleArea.setCaretPosition(0);
-    }
-
-    /** Pronunciation and word type, for example: /bʊk/  ·  noun */
-    private String buildInfo(Word w) {
-        String info = w.getPronunciation();
-        if (!w.getWordType().isEmpty()) {
-            info = info.isEmpty() ? w.getWordType() : info + "   \u00b7   " + w.getWordType();
-        }
-        return info.trim().isEmpty() ? " " : info.trim();
+        detailPanel.showWord(w);
+        updateSaveButton();
     }
 
     private void showError(String message) {

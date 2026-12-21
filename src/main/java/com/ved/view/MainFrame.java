@@ -34,6 +34,7 @@ public class MainFrame extends JFrame {
     private final NavButton[] navButtons = new NavButton[PAGES.length];
     private final RoundedButton logoutButton = new RoundedButton("Log out", RoundedButton.OUTLINE);
     private final DictionaryPanel dictionaryPanel;
+    private final JPanel[] pages = new JPanel[PAGES.length];
 
     public MainFrame(User currentUser) {
         super("VED - English Vietnamese Dictionary");
@@ -116,10 +117,15 @@ public class MainFrame extends JFrame {
 
     private JPanel buildPages() {
         pagePanel.setOpaque(false);
-        pagePanel.add(dictionaryPanel, PAGES[0]);
+        pages[0] = dictionaryPanel;
+        pages[1] = new FavoritesPanel(currentUser);
+        pages[2] = new HistoryPanel(currentUser);
         // Pages that are not built yet
-        for (int i = 1; i < PAGES.length; i++) {
-            pagePanel.add(new ComingSoonPanel(PAGES[i], ICONS[i]), PAGES[i]);
+        for (int i = 3; i < PAGES.length; i++) {
+            pages[i] = new ComingSoonPanel(PAGES[i], ICONS[i]);
+        }
+        for (int i = 0; i < PAGES.length; i++) {
+            pagePanel.add(pages[i], PAGES[i]);
         }
         return pagePanel;
     }
@@ -128,6 +134,10 @@ public class MainFrame extends JFrame {
 
     /** Shows page number "index" and highlights its menu item. */
     private void showPage(int index) {
+        // Pages that show data from the database reload it each time they are opened
+        if (pages[index] instanceof Refreshable) {
+            ((Refreshable) pages[index]).refresh();
+        }
         cardLayout.show(pagePanel, PAGES[index]);
         for (int i = 0; i < navButtons.length; i++) {
             navButtons[i].setActive(i == index);
