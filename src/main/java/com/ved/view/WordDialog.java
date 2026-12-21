@@ -9,11 +9,9 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
 import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -44,8 +42,8 @@ public class WordDialog extends JDialog {
     private final JComboBox<String> typeBox = new JComboBox<>(WORD_TYPES);
     private final JTextArea meaningArea = new JTextArea(4, 25);
     private final JTextArea exampleArea = new JTextArea(3, 25);
-    private final JButton saveButton = new JButton("Save");
-    private final JButton cancelButton = new JButton("Cancel");
+    private final RoundedButton saveButton = new RoundedButton("Save", RoundedButton.FILLED);
+    private final RoundedButton cancelButton = new RoundedButton("Cancel", RoundedButton.OUTLINE);
 
     /** Opens the dialog to add a new word in the given direction ("en" or "vi"). */
     public WordDialog(JFrame owner, String lang) {
@@ -84,37 +82,49 @@ public class WordDialog extends JDialog {
         typeBox.setEditable(true); // the user may also type a word type that is not in the list
         setupTextArea(meaningArea);
         setupTextArea(exampleArea);
+        styleField(wordField);
+        styleField(pronunciationField);
+        directionBox.setFont(Theme.FONT_NORMAL);
+        directionBox.setBackground(Theme.CARD);
+        typeBox.setFont(Theme.FONT_NORMAL);
+        typeBox.setBackground(Theme.CARD);
 
         // Labels on the left, inputs on the right. Both use 4 equal rows, so they line up.
         JPanel labelPanel = new JPanel(new GridLayout(4, 1, 0, 8));
-        labelPanel.add(new JLabel("Direction:"));
-        labelPanel.add(new JLabel("Word *:"));
-        labelPanel.add(new JLabel("Pronunciation:"));
-        labelPanel.add(new JLabel("Word type:"));
+        labelPanel.setOpaque(false);
+        labelPanel.add(Theme.label("Direction:", Theme.FONT_NORMAL, Theme.TEXT));
+        labelPanel.add(Theme.label("Word *:", Theme.FONT_NORMAL, Theme.TEXT));
+        labelPanel.add(Theme.label("Pronunciation:", Theme.FONT_NORMAL, Theme.TEXT));
+        labelPanel.add(Theme.label("Word type:", Theme.FONT_NORMAL, Theme.TEXT));
 
         JPanel inputPanel = new JPanel(new GridLayout(4, 1, 0, 8));
+        inputPanel.setOpaque(false);
         inputPanel.add(directionBox);
         inputPanel.add(wordField);
         inputPanel.add(pronunciationField);
         inputPanel.add(typeBox);
 
         JPanel fieldsPanel = new JPanel(new BorderLayout(10, 0));
+        fieldsPanel.setOpaque(false);
         fieldsPanel.add(labelPanel, BorderLayout.WEST);
         fieldsPanel.add(inputPanel, BorderLayout.CENTER);
 
         // Meaning and example: two text areas with scroll bars
         JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 8));
+        textPanel.setOpaque(false);
         textPanel.add(createTitledScroll("Meaning *", meaningArea));
         textPanel.add(createTitledScroll("Example", exampleArea));
 
         // Buttons at the bottom right
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        buttonPanel.add(new JLabel("* required"));
+        buttonPanel.setOpaque(false);
+        buttonPanel.add(Theme.label("* required", Theme.FONT_SMALL, Theme.TEXT_MUTED));
         buttonPanel.add(saveButton);
         buttonPanel.add(cancelButton);
 
-        JPanel content = new JPanel(new BorderLayout(0, 10));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel content = new JPanel(new BorderLayout(0, 12));
+        content.setBackground(Theme.CARD);
+        content.setBorder(BorderFactory.createEmptyBorder(16, 18, 14, 18));
         content.add(fieldsPanel, BorderLayout.NORTH);
         content.add(textPanel, BorderLayout.CENTER);
         content.add(buttonPanel, BorderLayout.SOUTH);
@@ -124,11 +134,23 @@ public class WordDialog extends JDialog {
     private void setupTextArea(JTextArea area) {
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
+        area.setFont(Theme.FONT_NORMAL);
+        area.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
     }
 
+    private void styleField(JTextField field) {
+        field.setFont(Theme.FONT_NORMAL);
+        field.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.BORDER),
+                BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+    }
+
+    /** A text area with a thin border and a small title, e.g. "Meaning *". */
     private JScrollPane createTitledScroll(String title, JTextArea area) {
         JScrollPane scroll = new JScrollPane(area);
-        scroll.setBorder(BorderFactory.createTitledBorder(title));
+        scroll.setBorder(BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(Theme.BORDER), title, 0, 0,
+                Theme.FONT_SMALL.deriveFont(java.awt.Font.BOLD), Theme.PRIMARY));
         return scroll;
     }
 

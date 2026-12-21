@@ -1,16 +1,10 @@
--- VED database schema
--- WARNING: running this file again deletes all data
-
 CREATE DATABASE IF NOT EXISTS ved_db
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE ved_db;
-
 DROP TABLE IF EXISTS search_history;
 DROP TABLE IF EXISTS favorites;
+DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS words;
-
--- lang = 'en': English word, Vietnamese meaning
--- lang = 'vi': Vietnamese word, English meaning
 CREATE TABLE words (
     id            INT AUTO_INCREMENT PRIMARY KEY,
     word          VARCHAR(100) COLLATE utf8mb4_bin NOT NULL,
@@ -23,24 +17,47 @@ CREATE TABLE words (
     CONSTRAINT uq_words_lang_word UNIQUE (lang, word),
     CONSTRAINT chk_words_lang CHECK (lang IN ('en', 'vi'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Day 6: user accounts. The real password is never stored, only salt + SHA-256 hash.
+CREATE TABLE users (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    username      VARCHAR(30) NOT NULL,
+    password_hash CHAR(64) NOT NULL,
+    salt          CHAR(32) NOT NULL,
+    role          VARCHAR(10) NOT NULL DEFAULT 'user',
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_users_username UNIQUE (username),
+    CONSTRAINT chk_users_role CHECK (role IN ('admin', 'user'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Favorites and history now belong to one user
 CREATE TABLE favorites (
     id       INT AUTO_INCREMENT PRIMARY KEY,
+    user_id  INT NOT NULL,
     word_id  INT NOT NULL,
     added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_favorites_word UNIQUE (word_id),
+    CONSTRAINT uq_favorites_user_word UNIQUE (user_id, word_id),
+    CONSTRAINT fk_favorites_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_favorites_word FOREIGN KEY (word_id)
         REFERENCES words(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE search_history (
     id          INT AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT NOT NULL,
     word_id     INT NOT NULL,
     searched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_history_time (searched_at),
+    INDEX idx_history_user_time (user_id, searched_at),
+    CONSTRAINT fk_history_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_history_word FOREIGN KEY (word_id)
         REFERENCES words(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Default admin account. Username: admin   Password: admin123
+INSERT INTO users (username, password_hash, salt, role) VALUES
+('admin', 'd3ee1ee4e139bd74fd095d186ca929518d68487a548c9b0bf90624105868290d',
+ '3f9a1c7e5b2d4a6c8e0f1a2b3c4d5e6f', 'admin');
 
 INSERT INTO words (word, pronunciation, word_type, meaning, example, lang) VALUES
 ('hello', '/həˈləʊ/', 'interjection', 'xin chào', 'Hello, how are you?', 'en'),
