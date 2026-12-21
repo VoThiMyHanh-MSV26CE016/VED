@@ -1,0 +1,5 @@
+# Only needed if your MySQL root account has a password (XAMPP has none by default).
+# setup.bat creates db.properties for you when you type a password.
+# To do it by hand: copy this file, rename the copy to db.properties, and fill in:
+user=root
+password=your_mysql_password

@@ -1,20 +1,24 @@
 package com.ved.view;
 
 import com.ved.model.Word;
+import com.ved.util.SpeechUtil;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.io.IOException;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 /**
  * Card that shows one word: the word, pronunciation, type, meaning and example.
+ * English words have a Listen button that reads the word aloud.
  * Used by the Dictionary, Favorites and History pages, so the code is written once.
  */
 public class WordDetailPanel extends RoundedPanel {
@@ -24,6 +28,7 @@ public class WordDetailPanel extends RoundedPanel {
             Theme.FONT_NORMAL.deriveFont(Font.ITALIC, 15f), Theme.TEXT_MUTED);
     private final JTextArea meaningArea = new JTextArea();
     private final JTextArea exampleArea = new JTextArea();
+    private final RoundedButton listenButton = new RoundedButton("Listen", RoundedButton.OUTLINE);
     private final JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
     private final String emptyText;
     private Word word; // the word on screen, or null
@@ -36,7 +41,15 @@ public class WordDetailPanel extends RoundedPanel {
 
         JPanel headPanel = new JPanel(new GridLayout(2, 1));
         headPanel.setOpaque(false);
-        headPanel.add(wordLabel);
+        listenButton.setIcon(new LineIcon(LineIcon.SPEAKER, 16, Theme.PRIMARY));
+        listenButton.setToolTipText("Hear how the word is pronounced");
+        listenButton.addActionListener(e -> speak());
+        JPanel wordRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        wordRow.setOpaque(false);
+        wordRow.add(wordLabel);
+        wordRow.add(javax.swing.Box.createHorizontalStrut(14));
+        wordRow.add(listenButton);
+        headPanel.add(wordRow);
         headPanel.add(infoLabel);
         actionPanel.setOpaque(false);
 
@@ -82,14 +95,31 @@ public class WordDetailPanel extends RoundedPanel {
             infoLabel.setText(emptyText);
             meaningArea.setText("");
             exampleArea.setText("");
+            listenButton.setVisible(false);
             return;
         }
+        // Only English words can be read aloud (the Windows voice used is English)
+        listenButton.setVisible(w.isEnglish() && SpeechUtil.isSupported());
         wordLabel.setText(w.getWord());
         infoLabel.setText(buildInfo(w));
         meaningArea.setText(w.getMeaning());
         meaningArea.setCaretPosition(0); // scroll to the top
         exampleArea.setText(w.getExample().isEmpty() ? "(no example)" : w.getExample());
         exampleArea.setCaretPosition(0);
+    }
+
+    /** Reads the English word aloud. Starting PowerShell may fail, so it is in try-catch. */
+    private void speak() {
+        if (word == null) {
+            return;
+        }
+        try {
+            SpeechUtil.speak(word.getWord());
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Cannot play the pronunciation. Windows PowerShell could not be started.",
+                    "Pronunciation", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     /** Direction, pronunciation and word type, for example: EN  ·  /buk/  ·  noun */

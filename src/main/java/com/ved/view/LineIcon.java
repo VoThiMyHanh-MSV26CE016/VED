@@ -23,6 +23,7 @@ public class LineIcon implements Icon {
     public static final int QUIZ = 6;
     public static final int CHART = 7;
     public static final int PAW = 8;
+    public static final int SPEAKER = 9;
 
     private final int type;
     private final int size;
@@ -104,6 +105,14 @@ public class LineIcon implements Icon {
                 g2.fillOval(x + s * 3 / 10, y + s / 6, s / 6, s / 5);
                 g2.fillOval(x + s * 8 / 15, y + s / 6, s / 6, s / 5);
                 g2.fillOval(x + s * 11 / 15, y + s * 7 / 20, s / 6, s / 5);
+                break;
+            case SPEAKER: // a loudspeaker with two sound waves
+                g2.fillPolygon(new int[]{x + s / 10, x + s * 3 / 10, x + s * 11 / 20, x + s * 11 / 20,
+                        x + s * 3 / 10, x + s / 10},
+                        new int[]{y + s * 7 / 20, y + s * 7 / 20, y + s / 10, y + s * 9 / 10,
+                        y + s * 13 / 20, y + s * 13 / 20}, 6);
+                g2.drawArc(x + s * 3 / 10, y + s * 3 / 10, s * 2 / 5, s * 2 / 5, -50, 100);
+                g2.drawArc(x + s * 3 / 10, y + s * 3 / 20, s * 7 / 10, s * 7 / 10, -50, 100);
                 break;
             default: // BOOK: an open book seen from the front
                 int mid = x + s / 2;

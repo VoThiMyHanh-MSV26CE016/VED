@@ -14,6 +14,7 @@ made as the final project of the Object-Oriented Programming course.
 | Fast search | Results appear while typing; accents are optional ("dep" finds "đẹp") |
 | Accounts | Register, log in, log out, "Remember me", change password; passwords are stored as salted SHA-256 hashes |
 | Roles | Only the **admin** can add, edit and delete dictionary words, and reset a user's password |
+| Pronunciation | **Listen** button reads English words aloud with the built-in Windows voice (offline) |
 | Favorites | Save words with one click and review them later |
 | History | Every word you open is remembered (newest first) |
 | Word of the day | A new word every day |
@@ -39,7 +40,11 @@ made as the final project of the Object-Oriented Programming course.
 3. Open the project in NetBeans, **Clean and Build**, then **Run** (main class `com.ved.VED`).
 4. Log in with the default admin account: **admin / admin123**, or create a new account.
 
-If MySQL uses another password, change `PASSWORD` in `src/main/java/com/ved/util/DBConnection.java`.
+If MySQL uses another user or password, create a file `db.properties` in the folder the app runs from:
+```
+user=root
+password=your_password
+```
 
 ## Project structure
 
@@ -51,7 +56,7 @@ com.ved
 ├── dao                   GenericDAO (interface), WordDAO, UserDAO, FavoriteDAO,
 │                         HistoryDAO, StudyDAO, PetDAO  (all SQL is here)
 ├── exception             WordValidationException, UserValidationException
-├── util                  DBConnection, PasswordUtil, SettingsUtil
+├── util                  DBConnection, PasswordUtil, SettingsUtil, SpeechUtil
 └── view                  LoginFrame, RegisterDialog, MainFrame and one panel per page,
                           plus small reusable components (RoundedButton, InputField, ...)
 ```

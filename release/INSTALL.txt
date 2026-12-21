@@ -1,0 +1,49 @@
+VED - English Vietnamese Dictionary  (version 2.0)
+==================================================
+
+A desktop dictionary (English <-> Vietnamese) written in Java Swing with a MySQL database.
+Source code: https://github.com/VoThiMyHanh-MSV26CE016/VED
+
+What you need
+-------------
+1. Java 11 or newer.
+   Check in Command Prompt:  java -version
+   If Java is missing, install a JDK, for example Eclipse Temurin 21 from https://adoptium.net
+2. XAMPP (for MySQL / MariaDB): https://www.apachefriends.org
+   Only MySQL is needed. Apache is not used.
+
+Install (about 5 minutes)
+-------------------------
+1. Unzip this folder anywhere, for example D:\VED-v2.0
+2. Open the XAMPP Control Panel and press "Start" next to MySQL.
+3. Double-click setup.bat
+   - Type Y to continue.
+   - Press Enter at the password question (XAMPP has no MySQL password by default).
+   - Wait until it shows the number of words (about 104,780 English and 41,180 Vietnamese).
+4. Double-click VED.jar to start the app.
+   If nothing opens, double-click run.bat instead (it shows an error message if Java is missing).
+
+Log in
+------
+Administrator:  admin / admin123   (can add, edit and delete words)
+Or press "Create Account" to make a normal user account.
+Tip: change the admin password on the Account page after the first login.
+
+What to try
+-----------
+- Dictionary: type a word, swap the direction (English <-> Vietnamese), press Listen to hear it.
+- Favorites, History, Word of the day.
+- Flashcards and Quiz, then see Statistics (day streak and 7-day chart).
+- My Pet: it grows when you study. Choose one of the 12 zodiac animals.
+
+Problems
+--------
+"Cannot connect to MySQL"      -> start MySQL in the XAMPP Control Panel.
+"Database ved_db does not exist" -> run setup.bat.
+"Wrong MySQL username or password" -> run setup.bat again and type the MySQL password,
+                                    or create db.properties (see db.properties.example).
+Listen button gives no sound   -> check the speaker volume; it uses the English voice built into Windows.
+
+Every computer has its own database, so accounts and study data are not shared between computers.
+
+Dictionary data: OVDP - Open Vietnamese Dictionary Project (GNU GPL), github.com/dynamotn/stardict-vi
