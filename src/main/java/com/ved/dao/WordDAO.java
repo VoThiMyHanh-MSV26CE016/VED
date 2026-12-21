@@ -240,6 +240,32 @@ public class WordDAO implements GenericDAO<Word> {
         }
     }
 
+    /**
+     * Random simple English words, for Flashcards and Quiz
+     * (one word, 3-10 letters, with pronunciation, so they are common words).
+     */
+    public List<Word> findRandomWords(int count) throws SQLException {
+        String sql = "SELECT " + COLUMNS + " FROM words WHERE lang = 'en' "
+                   + "AND pronunciation <> '' AND word NOT LIKE '% %' "
+                   + "AND CHAR_LENGTH(word) BETWEEN 3 AND 10 ORDER BY RAND() LIMIT ?";
+        List<Word> words = new ArrayList<>();
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBConnection.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, count);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                words.add(mapRow(rs));
+            }
+        } finally {
+            DBConnection.close(rs, ps, conn);
+        }
+        return words;
+    }
+
     /** Turns the current row of the result set into a Word object. */
     public static Word mapRow(ResultSet rs) throws SQLException {
         return new Word(

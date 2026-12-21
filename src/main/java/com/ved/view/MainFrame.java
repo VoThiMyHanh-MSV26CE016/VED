@@ -1,12 +1,15 @@
 package com.ved.view;
 
+import com.ved.dao.StudyDAO;
 import com.ved.model.User;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.sql.SQLException;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -34,6 +37,9 @@ public class MainFrame extends JFrame {
     private final NavButton[] navButtons = new NavButton[PAGES.length];
     private final RoundedButton logoutButton = new RoundedButton("Log out", RoundedButton.OUTLINE);
     private final DictionaryPanel dictionaryPanel;
+    private final StudyDAO studyDAO = new StudyDAO();
+    private final JLabel streakLabel = Theme.label(" ", Theme.FONT_BOLD, new Color(0xB26A00));
+    private final RoundedPanel streakChip = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 8, 4), 20);
     private final JPanel[] pages = new JPanel[PAGES.length];
 
     public MainFrame(User currentUser) {
@@ -80,8 +86,13 @@ public class MainFrame extends JFrame {
         if (currentUser.isAdmin()) {
             userChip.add(Theme.label("ADMIN", Theme.FONT_SMALL.deriveFont(Font.BOLD), Theme.ACCENT));
         }
+        // Streak chip: how many days in a row the user has studied
+        streakChip.setBackground(new Color(0xFFF3D6));
+        streakChip.add(streakLabel);
+
         JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         rightPanel.setOpaque(false);
+        rightPanel.add(streakChip);
         rightPanel.add(userChip);
 
         JPanel header = new JPanel(new BorderLayout());
@@ -120,8 +131,11 @@ public class MainFrame extends JFrame {
         pages[0] = dictionaryPanel;
         pages[1] = new FavoritesPanel(currentUser);
         pages[2] = new HistoryPanel(currentUser);
+        pages[3] = new FlashcardPanel(currentUser);
+        pages[4] = new QuizPanel(currentUser);
+        pages[5] = new StatsPanel(currentUser);
         // Pages that are not built yet
-        for (int i = 3; i < PAGES.length; i++) {
+        for (int i = 6; i < PAGES.length; i++) {
             pages[i] = new ComingSoonPanel(PAGES[i], ICONS[i]);
         }
         for (int i = 0; i < PAGES.length; i++) {
@@ -141,6 +155,18 @@ public class MainFrame extends JFrame {
         cardLayout.show(pagePanel, PAGES[index]);
         for (int i = 0; i < navButtons.length; i++) {
             navButtons[i].setActive(i == index);
+        }
+        updateStreak();
+    }
+
+    /** Shows "N-day streak" in the header, or hides it when there is no streak. */
+    private void updateStreak() {
+        try {
+            int streak = studyDAO.getStreak(currentUser.getId());
+            streakLabel.setText(streak + "-day streak");
+            streakChip.setVisible(streak > 0);
+        } catch (SQLException ex) {
+            streakChip.setVisible(false); // not important enough for an error message
         }
     }
 
